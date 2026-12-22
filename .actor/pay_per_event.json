@@ -1,0 +1,12 @@
+{
+  "apify-actor-start": {
+    "eventTitle": "Actor start",
+    "eventDescription": "Flat fee charged automatically when the Standby Actor starts.",
+    "eventPriceUsd": 0.00005
+  },
+  "tool-request": {
+    "eventTitle": "MCP Tool Request",
+    "eventDescription": "Charged per execution of an MCP tool (get_board_pinout, check_wiring_compatibility, or generate_wiring_table).",
+    "eventPriceUsd": 0.01
+  }
+}
