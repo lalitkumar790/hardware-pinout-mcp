@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "title": "Embedded & Robotics Pinout / Wiring Validator MCP Server",
+  "description": "This Actor runs as a Model Context Protocol (MCP) Server in Apify Standby / Server mode. No startup input is required — connect your MCP client directly to the /mcp endpoint (Streamable HTTP) or /sse endpoint (legacy SSE) using your Apify API token.",
+  "type": "object",
+  "properties": {}
+}

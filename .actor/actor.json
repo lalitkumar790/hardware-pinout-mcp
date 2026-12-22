@@ -11,6 +11,8 @@
   "webServerMcpPath": "/mcp",
   "dockerfile": "../Dockerfile",
   "readme": "../README.md",
+  "input": "./input_schema.json",
+  "output": "./output_schema.json",
   "environmentVariables": {
     "APIFY_PAY_PER_EVENT_ENABLED": "true"
   },
