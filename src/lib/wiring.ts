@@ -22,35 +22,69 @@ function createPinPool(board: BoardSpec): PinPool {
     return [...clean, ...fallback];
   };
 
-  // On ESP32, strongly prefer ADC1 (GPIO32-39) so analog sensors work with Wi-Fi
+  // Prefer Wi-Fi-safe ADC1 pins on ESP32 variants
   const adcCandidates =
     board.id === 'esp32-devkit-v1'
       ? ['GPIO34', 'GPIO35', 'GPIO36', 'GPIO39', 'GPIO32', 'GPIO33', ...board.adc.pins.filter((p) => !['GPIO34', 'GPIO35', 'GPIO36', 'GPIO39', 'GPIO32', 'GPIO33'].includes(p))]
-      : board.adc.pins;
+      : board.id === 'esp32-s3-devkitc-1'
+        ? ['GPIO1', 'GPIO2', 'GPIO4', 'GPIO5', 'GPIO6', 'GPIO7', 'GPIO10', ...board.adc.pins.filter((p) => !['GPIO1', 'GPIO2', 'GPIO4', 'GPIO5', 'GPIO6', 'GPIO7', 'GPIO10'].includes(p))]
+        : board.id === 'esp32-c3-supermini'
+          ? ['GPIO0', 'GPIO1', 'GPIO3', 'GPIO4', ...board.adc.pins.filter((p) => !['GPIO0', 'GPIO1', 'GPIO3', 'GPIO4'].includes(p))]
+          : board.adc.pins;
 
-  // On Arduino Uno/Nano, avoid D9/D10 for generic PWM when possible (Servo timer) and keep D0/D1 free
-  const pwmCandidates =
-    board.id === 'arduino-uno' || board.id === 'arduino-nano'
-      ? ['D5', 'D6', 'D3', 'D11', 'D9', 'D10']
-      : board.id === 'esp32-devkit-v1'
-        ? ['GPIO13', 'GPIO16', 'GPIO17', 'GPIO18', 'GPIO19', 'GPIO23', 'GPIO25', 'GPIO26', 'GPIO27', 'GPIO32', 'GPIO33', 'GPIO4']
-        : board.id === 'esp8266-nodemcu'
-          ? ['D5 (GPIO14)', 'D6 (GPIO12)', 'D7 (GPIO13)', 'D1 (GPIO5)', 'D2 (GPIO4)']
-          : board.id === 'raspberry-pi-pico'
-            ? ['GP15', 'GP14', 'GP13', 'GP12', 'GP11', 'GP10', 'GP9', 'GP8', 'GP7', 'GP6']
-            : ['PA8', 'PA9', 'PA10', 'PB6', 'PB7', 'PB8', 'PB9', 'PA0', 'PA1'];
+  // Board-specific clean PWM candidates (avoiding strapping/USB/I2C-default/Servo-timer conflicts)
+  const pwmCandidates = (() => {
+    switch (board.id) {
+      case 'arduino-uno':
+      case 'arduino-nano':
+        return ['D5', 'D6', 'D3', 'D11', 'D9', 'D10'];
+      case 'arduino-mega-2560':
+        return ['D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12', 'D2', 'D3', 'D4'];
+      case 'esp32-devkit-v1':
+        return ['GPIO13', 'GPIO16', 'GPIO17', 'GPIO18', 'GPIO19', 'GPIO23', 'GPIO25', 'GPIO26', 'GPIO27', 'GPIO32', 'GPIO33', 'GPIO4'];
+      case 'esp32-s3-devkitc-1':
+        return ['GPIO4', 'GPIO5', 'GPIO6', 'GPIO7', 'GPIO15', 'GPIO16', 'GPIO17', 'GPIO18', 'GPIO10', 'GPIO11', 'GPIO12', 'GPIO13', 'GPIO14'];
+      case 'esp32-c3-supermini':
+        return ['GPIO0', 'GPIO1', 'GPIO3', 'GPIO4', 'GPIO5', 'GPIO10', 'GPIO6', 'GPIO7'];
+      case 'esp8266-nodemcu':
+        return ['D5 (GPIO14)', 'D6 (GPIO12)', 'D7 (GPIO13)', 'D1 (GPIO5)', 'D2 (GPIO4)'];
+      case 'raspberry-pi-pico':
+        return ['GP15', 'GP14', 'GP13', 'GP12', 'GP11', 'GP10', 'GP9', 'GP8', 'GP7', 'GP6'];
+      case 'raspberry-pi-4-5':
+        return ['GPIO12', 'GPIO13', 'GPIO18', 'GPIO19', 'GPIO22', 'GPIO23', 'GPIO24', 'GPIO25'];
+      case 'teensy-4-1':
+        return ['2', '3', '4', '5', '6', '7', '8', '9', '14', '15', '22', '23'];
+      default:
+        return ['PA8', 'PA9', 'PA10', 'PB6', 'PB7', 'PB8', 'PB9', 'PA0', 'PA1'];
+    }
+  })();
 
   // Clean general-purpose digital pins
-  const safeDigitalCandidates =
-    board.id === 'esp32-devkit-v1'
-      ? ['GPIO25', 'GPIO26', 'GPIO27', 'GPIO32', 'GPIO33', 'GPIO16', 'GPIO17', 'GPIO18', 'GPIO19', 'GPIO23', 'GPIO4', 'GPIO13']
-      : board.id === 'esp8266-nodemcu'
-        ? ['D5 (GPIO14)', 'D6 (GPIO12)', 'D7 (GPIO13)', 'D1 (GPIO5)', 'D2 (GPIO4)']
-        : board.id === 'arduino-uno' || board.id === 'arduino-nano'
-          ? ['D4', 'D5', 'D6', 'D7', 'D8', 'D2', 'D3', 'D9', 'D10', 'D11', 'D12']
-          : board.id === 'raspberry-pi-pico'
-            ? ['GP2', 'GP3', 'GP6', 'GP7', 'GP8', 'GP9', 'GP10', 'GP11', 'GP12', 'GP13', 'GP14', 'GP15']
-            : ['PB12', 'PB13', 'PB14', 'PB15', 'PA8', 'PB8', 'PB9', 'PB5', 'PA0', 'PA1', 'PA2', 'PA3'];
+  const safeDigitalCandidates = (() => {
+    switch (board.id) {
+      case 'esp32-devkit-v1':
+        return ['GPIO25', 'GPIO26', 'GPIO27', 'GPIO32', 'GPIO33', 'GPIO16', 'GPIO17', 'GPIO18', 'GPIO19', 'GPIO23', 'GPIO4', 'GPIO13'];
+      case 'esp32-s3-devkitc-1':
+        return ['GPIO4', 'GPIO5', 'GPIO6', 'GPIO7', 'GPIO15', 'GPIO16', 'GPIO17', 'GPIO18', 'GPIO1', 'GPIO2', 'GPIO21', 'GPIO38', 'GPIO39', 'GPIO40'];
+      case 'esp32-c3-supermini':
+        return ['GPIO0', 'GPIO1', 'GPIO3', 'GPIO4', 'GPIO5', 'GPIO10', 'GPIO6', 'GPIO7'];
+      case 'esp8266-nodemcu':
+        return ['D5 (GPIO14)', 'D6 (GPIO12)', 'D7 (GPIO13)', 'D1 (GPIO5)', 'D2 (GPIO4)'];
+      case 'arduino-uno':
+      case 'arduino-nano':
+        return ['D4', 'D5', 'D6', 'D7', 'D8', 'D2', 'D3', 'D9', 'D10', 'D11', 'D12'];
+      case 'arduino-mega-2560':
+        return ['D22', 'D23', 'D24', 'D25', 'D26', 'D27', 'D28', 'D29', 'D30', 'D31', 'D32', 'D33', 'D4', 'D5', 'D6', 'D7'];
+      case 'raspberry-pi-pico':
+        return ['GP2', 'GP3', 'GP6', 'GP7', 'GP8', 'GP9', 'GP10', 'GP11', 'GP12', 'GP13', 'GP14', 'GP15'];
+      case 'raspberry-pi-4-5':
+        return ['GPIO17', 'GPIO27', 'GPIO22', 'GPIO23', 'GPIO24', 'GPIO25', 'GPIO5', 'GPIO6', 'GPIO16', 'GPIO20', 'GPIO21', 'GPIO26'];
+      case 'teensy-4-1':
+        return ['2', '3', '4', '5', '6', '9', '14', '15', '20', '21', '22', '23', '28', '29', '30', '31'];
+      default:
+        return ['PB12', 'PB13', 'PB14', 'PB15', 'PA8', 'PB8', 'PB9', 'PB5', 'PA0', 'PA1', 'PA2', 'PA3'];
+    }
+  })();
 
   return {
     safeDigital: pickSafe(safeDigitalCandidates),
@@ -87,6 +121,25 @@ function getPowerRailLabel(board: BoardSpec, comp: ComponentSpec, pin: Component
     if (pin.name.includes('VMS')) return 'External 6V–12V PSU (+)';
     if (pin.name.includes('5V')) return 'NC (jumper ON if ≤12V) or Ext 5V';
   }
+  if (comp.id === 'pca9685') {
+    if (pin.name === 'V+') return 'External 5V–6V (≥3A) PSU (+)';
+    return board.logicLevel === 5 ? '5V' : '3V3';
+  }
+  if (comp.id === 'tb6612fng') {
+    if (pin.name === 'VM') return 'External 4.5V–13.5V PSU (+)';
+    return board.logicLevel === 5 ? '5V' : '3V3';
+  }
+  if (comp.id === 'drv8833') {
+    return 'External 2.7V–10.8V PSU (+)';
+  }
+  if (comp.id === 'a4988') {
+    if (pin.name === 'VMOT') return 'External 8V–35V PSU (+)';
+    return board.logicLevel === 5 ? '5V' : '3V3';
+  }
+  if (comp.id === 'tmc2209') {
+    if (pin.name === 'VM') return 'External 4.75V–29V PSU (+)';
+    return board.logicLevel === 5 ? '5V' : '3V3';
+  }
   if (comp.id === 'sg90-servo') {
     return 'External 5V (≥1A) PSU (+)';
   }
@@ -106,7 +159,9 @@ function getPowerRailLabel(board: BoardSpec, comp: ComponentSpec, pin: Component
     return '3V3';
   }
   if (comp.operatingVoltage.recommendedRail === '5V') {
-    return board.id === 'raspberry-pi-pico' ? 'VBUS (5V)' : '5V / VIN (5V)';
+    if (board.id === 'raspberry-pi-pico') return 'VBUS (5V)';
+    if (board.id === 'raspberry-pi-4-5') return 'Pin 2 or 4 (5V)';
+    return '5V / VIN (5V)';
   }
   return 'External PSU (+)';
 }
@@ -157,6 +212,25 @@ export function generateWiringTable(board: BoardSpec, comp: ComponentSpec): Wiri
         signalType = 'Power';
         if (comp.id === 'sg90-servo') {
           protection = '470–1000 µF cap across 5V/GND';
+        } else if (comp.id === 'pca9685' && pin.name === 'V+') {
+          voltage = '5V–6V';
+          protection = '1000 µF electrolytic cap across V+/GND';
+        } else if ((comp.id === 'a4988' && pin.name === 'VMOT') || (comp.id === 'tmc2209' && pin.name === 'VM')) {
+          voltage = comp.id === 'a4988' ? '8V–35V' : '4.75V–29V';
+          protection = 'REQUIRED: 100 µF (≥35V) electrolytic cap across VM/GND';
+        } else if (comp.id === 'tb6612fng' && pin.name === 'VM') {
+          voltage = '4.5V–13.5V';
+          protection = '100 µF cap across VM/GND';
+        } else if (comp.id === 'drv8833') {
+          voltage = '2.7V–10.8V (max!)';
+          protection = '100 µF cap across VM/GND (NO 3S LiPo!)';
+        } else if (
+          (comp.id === 'pca9685' && pin.name === 'VCC') ||
+          (comp.id === 'tb6612fng' && pin.name === 'VCC') ||
+          (comp.id === 'a4988' && pin.name === 'VDD') ||
+          (comp.id === 'tmc2209' && pin.name === 'VIO')
+        ) {
+          voltage = `${board.logicLevel}V`;
         } else if (comp.id === 'neo-6m-gps' && board.logicLevel === 5) {
           protection = 'Do NOT use 50 mA 3.3V pin';
           safetyNotes.push(`${board.name} 3.3V rail is capped at ~50 mA; NEO-6M peaks at 67 mA. Use 5V only on breakouts with an onboard 3.3V regulator (e.g., GY-NEO6MV2).`);
@@ -177,7 +251,7 @@ export function generateWiringTable(board: BoardSpec, comp: ComponentSpec): Wiri
           requiresLevelShifting = true;
           protection = 'Bidirectional I2C level shifter (BSS138)';
           voltage = '5V ↔ 3.3V';
-        } else if (comp.id === 'oled-ssd1306' || comp.id === 'mpu6050' || comp.id === 'bme280') {
+        } else if (comp.id === 'oled-ssd1306' || comp.id === 'mpu6050' || comp.id === 'bme280' || comp.id === 'vl53l0x') {
           protection = '4.7 kΩ pull-up to 3.3V (usually onboard)';
         }
         break;
@@ -217,6 +291,33 @@ export function generateWiringTable(board: BoardSpec, comp: ComponentSpec): Wiri
         notes = `${bestUart.note}. Crossover: connect board TX to module RX.`;
         break;
       }
+      case 'spi_mosi': {
+        boardPin = defaultSpi?.mosi ?? 'MOSI';
+        signalType = 'SPI MOSI';
+        voltage = `${board.logicLevel}V`;
+        break;
+      }
+      case 'spi_miso': {
+        boardPin = defaultSpi?.miso ?? 'MISO';
+        signalType = 'SPI MISO';
+        if (board.logicLevel === 3.3 && pin.logicVoltage === 5) {
+          if (isPinFiveVoltTolerant(board, boardPin)) {
+            protection = 'Optional (FT pin is 5V-tolerant; divider recommended)';
+          } else {
+            requiresLevelShifting = true;
+            voltage = '5V → 3.3V';
+            protection = 'REQUIRED: 1 kΩ series + 2 kΩ to GND divider';
+            safetyNotes.push(`CRITICAL: ${comp.name} ${pin.name} outputs 5V! Insert a 1 kΩ + 2 kΩ voltage divider or level shifter before ${boardPin}.`);
+          }
+        }
+        break;
+      }
+      case 'spi_sck': {
+        boardPin = defaultSpi?.sck ?? 'SCK';
+        signalType = 'SPI SCK';
+        voltage = `${board.logicLevel}V`;
+        break;
+      }
       case 'spi_cs': {
         if (comp.id === 'bme280') {
           boardPin = '3V3 (for I2C mode)';
@@ -251,9 +352,17 @@ export function generateWiringTable(board: BoardSpec, comp: ComponentSpec): Wiri
         break;
       }
       case 'data': {
-        if (comp.id === 'mpu6050' && pin.name === 'INT') {
+        if ((comp.id === 'mpu6050' && pin.name === 'INT') || (comp.id === 'vl53l0x' && pin.name === 'GPIO1') || (comp.id === 'drv8833' && pin.name === 'nFAULT')) {
           boardPin = 'Optional (any safe GPIO)';
+          signalType = 'Interrupt / Fault (opt.)';
+        } else if (comp.id === 'mcp2515' && pin.name === 'INT') {
+          boardPin = takePin(pool.safeDigital);
           signalType = 'Interrupt Input (opt.)';
+          if (board.logicLevel === 3.3 && !isPinFiveVoltTolerant(board, boardPin)) {
+            requiresLevelShifting = true;
+            voltage = '5V → 3.3V';
+            protection = 'REQUIRED: 1 kΩ series + 2 kΩ to GND divider';
+          }
         } else {
           boardPin = takePin(pool.safeDigital);
           signalType = 'Single-Wire Data';
@@ -266,17 +375,42 @@ export function generateWiringTable(board: BoardSpec, comp: ComponentSpec): Wiri
       }
       case 'pwm_out':
       case 'enable': {
-        boardPin = takePin(pool.pwm);
-        signalType = 'PWM Output';
-        voltage = `${board.logicLevel}V`;
+        if (comp.id === 'pca9685' && pin.name === 'OE') {
+          boardPin = 'Optional (pulled LOW internally)';
+          signalType = 'Output Enable (opt.)';
+        } else if (comp.id === 'a4988' && pin.name === 'ENABLE') {
+          boardPin = 'Optional (GND/LOW = enabled)';
+          signalType = 'Enable Input (opt.)';
+        } else if (comp.id === 'tmc2209' && pin.name === 'EN') {
+          boardPin = 'Optional (GND/LOW = enabled)';
+          signalType = 'Enable Input (opt.)';
+        } else if (comp.id === 'tb6612fng' && pin.name === 'STBY') {
+          boardPin = takePin(pool.safeDigital);
+          signalType = 'Enable Output (HIGH = ON)';
+        } else if (comp.id === 'drv8833' && pin.name === 'nSLEEP') {
+          boardPin = takePin(pool.safeDigital);
+          signalType = 'Enable Output (HIGH = ON)';
+        } else {
+          boardPin = takePin(pool.pwm);
+          signalType = 'PWM Output';
+          voltage = `${board.logicLevel}V`;
+        }
         break;
       }
       case 'audio_out': {
-        boardPin = takePin(pool.adc);
-        signalType = 'Analog Input (ADC)';
-        voltage = '0.25V–2.25V (1.25V bias)';
-        if (board.id === 'esp32-devkit-v1') {
-          notes = `ADC1 pin (${boardPin}) selected so readings continue working while Wi-Fi is active.`;
+        if (board.adc.pins.length === 0) {
+          boardPin = 'External ADC (ADS1115 / MCP3008)';
+          signalType = 'Analog Input (No Native ADC)';
+          voltage = '0.25V–2.25V (1.25V bias)';
+          protection = 'External 3.3V ADC required';
+          safetyNotes.push(`${board.name} has NO native ADC — connect MAX9814 OUT to an external I2C/SPI ADC (e.g., ADS1115 or MCP3008).`);
+        } else {
+          boardPin = takePin(pool.adc);
+          signalType = 'Analog Input (ADC)';
+          voltage = '0.25V–2.25V (1.25V bias)';
+          if (board.id === 'esp32-devkit-v1' || board.id === 'esp32-s3-devkitc-1' || board.id === 'esp32-c3-supermini') {
+            notes = `ADC1 pin (${boardPin}) selected so readings continue working while Wi-Fi is active.`;
+          }
         }
         break;
       }
@@ -289,6 +423,18 @@ export function generateWiringTable(board: BoardSpec, comp: ComponentSpec): Wiri
           boardPin = 'GND (0x76) or 3V3 (0x77)';
           voltage = '0V / 3.3V';
           signalType = 'Address Select';
+        } else if (comp.id === 'vl53l0x' && pin.name === 'XSHUT') {
+          boardPin = 'Optional (any safe GPIO / HIGH)';
+          voltage = '0V / 3.3V';
+          signalType = 'Shutdown / Address Reassign';
+        } else if (comp.id === 'a4988' && pin.name === 'RESET / SLEEP') {
+          boardPin = 'Bridge RESET ↔ SLEEP directly';
+          voltage = `${board.logicLevel}V`;
+          signalType = 'Required Jumper';
+        } else if (comp.id === 'tmc2209' && pin.name === 'PDN_UART') {
+          boardPin = 'Optional (UART RX + 1 kΩ to TX)';
+          voltage = `${board.logicLevel}V`;
+          signalType = 'Single-Wire UART (opt.)';
         } else if (comp.id === 'max9814') {
           boardPin = 'Float (default) / VDD / GND';
           voltage = '0V / 3.3V';

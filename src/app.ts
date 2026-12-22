@@ -45,6 +45,8 @@ export function createApp(options?: AppOptions): express.Express {
         'get_board_pinout',
         'check_wiring_compatibility',
         'generate_wiring_table',
+        'calculate_power_budget',
+        'generate_init_code',
       ],
       supportedBoards: listSupportedBoards().length,
       supportedComponents: listSupportedComponents().length,

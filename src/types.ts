@@ -113,7 +113,15 @@ export interface ComponentPin {
 export interface ComponentSpec {
   id: string;
   name: string;
-  category: 'sensor' | 'display' | 'actuator' | 'motor_driver' | 'communication' | 'audio' | 'relay';
+  category:
+    | 'sensor'
+    | 'display'
+    | 'actuator'
+    | 'motor_driver'
+    | 'stepper_driver'
+    | 'communication'
+    | 'audio'
+    | 'relay';
   aliases: string[];
   operatingVoltage: {
     min: number;
@@ -238,3 +246,100 @@ export interface WiringTableResult {
   wiringNotes: string[];
   markdown: string;
 }
+
+export type PowerSourceId =
+  | 'usb_5v'
+  | 'lipo_2s'
+  | 'lipo_3s'
+  | 'barrel_jack_9v'
+  | 'barrel_jack_12v'
+  | 'external_5v_rail';
+
+export interface PowerRiskFlag {
+  code:
+    | 'BROWNOUT_RISK'
+    | 'OVERHEATING_RISK'
+    | 'EXTERNAL_SUPPLY_REQUIRED'
+    | 'VOLTAGE_INCOMPATIBILITY'
+    | 'USB_CURRENT_LIMIT'
+    | 'MOTOR_VOLTAGE_NEEDED'
+    | 'COMPONENT_NOT_FOUND';
+  severity: Severity;
+  title: string;
+  detail: string;
+}
+
+export interface PowerBudgetResult {
+  board: {
+    id: string;
+    name: string;
+    operatingVoltage: VoltageLevel;
+    logicLevel: VoltageLevel;
+    boardIdleMa: number;
+    boardPeakMa: number;
+  };
+  powerSource: {
+    id: PowerSourceId;
+    label: string;
+    nominalVoltage: number;
+    voltageRange: string;
+    typicalMaxCurrentMa: number;
+  };
+  components: Array<{
+    id: string;
+    name: string;
+    count: number;
+    rail: '3.3V' | '5V' | 'external';
+    idleMaEach: number;
+    peakMaEach: number;
+    totalIdleMa: number;
+    totalPeakMa: number;
+  }>;
+  unknownComponents: string[];
+  totals: {
+    totalIdleMa: number;
+    totalPeakMa: number;
+    onboard3v3IdleMa: number;
+    onboard3v3PeakMa: number;
+    onboard5vIdleMa: number;
+    onboard5vPeakMa: number;
+    externalIdleMa: number;
+    externalPeakMa: number;
+  };
+  regulatorAnalysis: {
+    rail3v3LimitMa?: number;
+    rail3v3UtilizationPct?: number;
+    rail5vLimitMa?: number;
+    rail5vUtilizationPct?: number;
+    estimatedLdoDissipationWatts?: number;
+    ldoThermalNote: string;
+  };
+  overallRisk: 'low' | 'moderate' | 'high' | 'critical';
+  riskFlags: PowerRiskFlag[];
+  recommendations: string[];
+  markdown: string;
+}
+
+export type CodeFramework = 'arduino_cpp' | 'micropython';
+
+export interface InitCodeResult {
+  board: {
+    id: string;
+    name: string;
+    logicLevel: VoltageLevel;
+  };
+  component: {
+    id: string;
+    name: string;
+    primaryInterface: InterfaceType;
+  };
+  framework: CodeFramework;
+  language: 'cpp' | 'python';
+  requiresLevelShifting: boolean;
+  requiresExternalPower: boolean;
+  pinDefines: Record<string, string>;
+  code: string;
+  notes: string[];
+  markdown: string;
+}
+

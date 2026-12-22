@@ -6,7 +6,7 @@
   },
   "tool-request": {
     "eventTitle": "MCP Tool Request",
-    "eventDescription": "Charged per execution of an MCP tool (get_board_pinout, check_wiring_compatibility, or generate_wiring_table).",
+    "eventDescription": "Charged per execution of an MCP tool (get_board_pinout, check_wiring_compatibility, generate_wiring_table, calculate_power_budget, or generate_init_code).",
     "eventPriceUsd": 0.01
   }
 }

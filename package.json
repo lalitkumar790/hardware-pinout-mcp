@@ -1,6 +1,6 @@
 {
   "name": "embedded-pinout-mcp",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Production-ready MCP server for embedded & robotics pinouts, wiring validation, and pin-to-pin wiring tables — deployable on Apify Standby Mode with Pay-Per-Event monetization.",
   "type": "module",
   "main": "dist/index.js",

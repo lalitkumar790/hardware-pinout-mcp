@@ -9,10 +9,12 @@ import {
 } from './lib/resolver.js';
 import { checkWiringCompatibility } from './lib/validator.js';
 import { generateWiringTable } from './lib/wiring.js';
+import { calculatePowerBudget } from './lib/powerBudget.js';
+import { generateInitCode } from './lib/initCode.js';
 import type { BoardSpec, CompatibilityReport } from './types.js';
 
 export const SERVER_NAME = 'embedded-pinout-validator-mcp';
-export const SERVER_VERSION = '1.0.0';
+export const SERVER_VERSION = '2.0.0';
 
 function formatBoardMarkdown(board: BoardSpec): string {
   const lines: string[] = [
@@ -276,6 +278,134 @@ export function createMcpServer(billingOptions?: BillingOptions): McpServer {
           {
             type: 'text',
             text: table.markdown,
+          },
+        ],
+      };
+    }
+  );
+
+  // Tool 4: calculate_power_budget
+  server.tool(
+    'calculate_power_budget',
+    'Calculates idle and peak current budgets, board regulator utilization, linear LDO thermal dissipation (W), brownout/overheating/over-voltage risk flags, and buck/boost or external rail recommendations for a board, power source, and component list.',
+    {
+      board_name: z
+        .string()
+        .min(1)
+        .describe(
+          'Target board name or alias (e.g., "ESP32-S3", "ESP32-C3", "ESP32", "Raspberry Pi 4 / 5", "Teensy 4.1", "Arduino Mega 2560").'
+        ),
+      power_source: z
+        .enum(['usb_5v', 'lipo_2s', 'lipo_3s', 'barrel_jack_9v', 'barrel_jack_12v', 'external_5v_rail'])
+        .describe('Supply powering the project.'),
+      components: z
+        .array(z.string().min(1))
+        .min(1)
+        .describe('List of connected components (duplicates allowed, e.g., ["SG90", "SG90", "SG90", "PCA9685"]).'),
+    },
+    async ({ board_name, power_source, components }) => {
+      const board = resolveBoard(board_name);
+      if (!board) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(
+                {
+                  error: `Board "${board_name}" not found.`,
+                  supportedBoards: listSupportedBoards(),
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        };
+      }
+
+      const result = calculatePowerBudget(board, power_source, components);
+      await chargeToolRequest('tool-request', billingOptions);
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `${result.markdown}\n\n\`\`\`json\n${JSON.stringify(result, null, 2)}\n\`\`\``,
+          },
+        ],
+      };
+    }
+  );
+
+  // Tool 5: generate_init_code
+  server.tool(
+    'generate_init_code',
+    'Generates ready-to-compile Arduino C++ or MicroPython pin definitions and minimal initialization code matching the exact safe pins chosen by generate_wiring_table, including inline safety comments for level shifting and external power.',
+    {
+      board_name: z
+        .string()
+        .min(1)
+        .describe('Target board name or alias (e.g., "ESP32-S3", "Teensy 4.1", "Raspberry Pi Pico", "Arduino Mega 2560").'),
+      component_name: z
+        .string()
+        .min(1)
+        .describe('Sensor, display, actuator, or driver name/alias (e.g., "VL53L0X", "PCA9685", "A4988", "TMC2209", "MCP2515", "HC-SR04").'),
+      framework: z
+        .enum(['arduino_cpp', 'micropython'])
+        .optional()
+        .default('arduino_cpp')
+        .describe('Target firmware framework (default: "arduino_cpp").'),
+    },
+    async ({ board_name, component_name, framework }) => {
+      const board = resolveBoard(board_name);
+      if (!board) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(
+                {
+                  error: `Board "${board_name}" not found.`,
+                  supportedBoards: listSupportedBoards(),
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        };
+      }
+
+      const component = resolveComponent(component_name);
+      if (!component) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(
+                {
+                  error: `Component "${component_name}" not found.`,
+                  supportedComponents: listSupportedComponents(),
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        };
+      }
+
+      const result = generateInitCode(board, component, framework);
+      await chargeToolRequest('tool-request', billingOptions);
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: result.markdown,
           },
         ],
       };
