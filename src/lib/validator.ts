@@ -184,16 +184,45 @@ export function checkWiringCompatibility(
       });
     }
 
-    // --- 4. ESP32 Wi-Fi / ADC2 advisory for analog components ---
-    if (board.id === 'esp32-devkit-v1' && comp.primaryInterface === 'Analog') {
-      issues.push({
-        code: 'ADC_WIFI_CONFLICT',
-        severity: 'info',
-        component: comp.name,
-        title: `Use ADC1 pins on ESP32 for ${comp.name}`,
-        detail: `ESP32 ADC2 pins cannot be read while Wi-Fi is active.`,
-        recommendation: `Connect ${comp.name} analog output to an ADC1 pin (GPIO32, GPIO33, GPIO34, GPIO35, GPIO36, or GPIO39).`,
-      });
+    // --- 4. Analog / ADC checks (ESP32 Wi-Fi ADC2 conflict & RPi 4/5 no native ADC) ---
+    if (comp.primaryInterface === 'Analog') {
+      if (board.adc.pins.length === 0) {
+        issues.push({
+          code: 'COMPONENT_NOTE',
+          severity: 'error',
+          component: comp.name,
+          title: `${board.name} has NO native ADC for ${comp.name}`,
+          detail: `${board.name} GPIOs are strictly digital-only and cannot directly read analog voltage outputs from ${comp.name}.`,
+          recommendation: `Add an external I2C/SPI ADC module such as ADS1115 (I2C, 16-bit) or MCP3008 (SPI, 10-bit) powered at 3.3V.`,
+        });
+      } else if (board.id === 'esp32-devkit-v1') {
+        issues.push({
+          code: 'ADC_WIFI_CONFLICT',
+          severity: 'info',
+          component: comp.name,
+          title: `Use ADC1 pins on ESP32 for ${comp.name}`,
+          detail: `ESP32 ADC2 pins cannot be read while Wi-Fi is active.`,
+          recommendation: `Connect ${comp.name} analog output to an ADC1 pin (GPIO32, GPIO33, GPIO34, GPIO35, GPIO36, or GPIO39).`,
+        });
+      } else if (board.id === 'esp32-s3-devkitc-1') {
+        issues.push({
+          code: 'ADC_WIFI_CONFLICT',
+          severity: 'info',
+          component: comp.name,
+          title: `Use ADC1 pins on ESP32-S3 for ${comp.name}`,
+          detail: `ESP32-S3 ADC2 (GPIO11–GPIO20) conflicts with Wi-Fi.`,
+          recommendation: `Connect ${comp.name} analog output to an ADC1 pin (GPIO1–GPIO10).`,
+        });
+      } else if (board.id === 'esp32-c3-supermini') {
+        issues.push({
+          code: 'ADC_WIFI_CONFLICT',
+          severity: 'info',
+          component: comp.name,
+          title: `Use ADC1 pins on ESP32-C3 for ${comp.name}`,
+          detail: `ESP32-C3 ADC2 (GPIO5) conflicts with Wi-Fi.`,
+          recommendation: `Connect ${comp.name} analog output to an ADC1 pin (GPIO0–GPIO4).`,
+        });
+      }
     }
 
     // --- 5. STM32 single-pin tolerance reminder for non-5V-tolerant inputs ---

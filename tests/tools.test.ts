@@ -7,6 +7,8 @@ import { createMcpServer } from '../src/server.js';
 import { resolveBoard, resolveComponent } from '../src/lib/resolver.js';
 import { checkWiringCompatibility } from '../src/lib/validator.js';
 import { generateWiringTable } from '../src/lib/wiring.js';
+import { calculatePowerBudget } from '../src/lib/powerBudget.js';
+import { generateInitCode } from '../src/lib/initCode.js';
 
 function getTextContent(result: Awaited<ReturnType<Client['callTool']>>): string {
   const content = result.content as Array<{ type: string; text?: string }>;
@@ -14,8 +16,8 @@ function getTextContent(result: Awaited<ReturnType<Client['callTool']>>): string
 }
 
 describe('Hardware Database Integrity', () => {
-  it('contains at least 6 required boards with complete specs', () => {
-    expect(BOARDS.length).toBeGreaterThanOrEqual(6);
+  it('contains all 11 required boards with complete specs', () => {
+    expect(BOARDS.length).toBeGreaterThanOrEqual(11);
     const ids = BOARDS.map((b) => b.id);
     expect(ids).toContain('esp32-devkit-v1');
     expect(ids).toContain('esp8266-nodemcu');
@@ -23,13 +25,22 @@ describe('Hardware Database Integrity', () => {
     expect(ids).toContain('arduino-nano');
     expect(ids).toContain('raspberry-pi-pico');
     expect(ids).toContain('stm32f103c8t6-blue-pill');
+    expect(ids).toContain('esp32-s3-devkitc-1');
+    expect(ids).toContain('esp32-c3-supermini');
+    expect(ids).toContain('raspberry-pi-4-5');
+    expect(ids).toContain('teensy-4-1');
+    expect(ids).toContain('arduino-mega-2560');
 
     for (const board of BOARDS) {
       expect([3.3, 5]).toContain(board.operatingVoltage);
       expect([3.3, 5]).toContain(board.logicLevel);
       expect(board.safeGpios.length).toBeGreaterThan(0);
       expect(board.strappingPins.length).toBeGreaterThan(0);
-      expect(board.adc.pins.length).toBeGreaterThan(0);
+      if (board.id === 'raspberry-pi-4-5') {
+        expect(board.adc.pins.length).toBe(0);
+      } else {
+        expect(board.adc.pins.length).toBeGreaterThan(0);
+      }
       expect(board.pwm.pins.length).toBeGreaterThan(0);
       expect(board.i2c.buses.length).toBeGreaterThan(0);
       expect(board.spi.buses.length).toBeGreaterThan(0);
@@ -38,8 +49,8 @@ describe('Hardware Database Integrity', () => {
     }
   });
 
-  it('contains at least 10 required sensors/actuators with complete specs', () => {
-    expect(SENSORS.length).toBeGreaterThanOrEqual(10);
+  it('contains all 17 required sensors/actuators/drivers with complete specs', () => {
+    expect(SENSORS.length).toBeGreaterThanOrEqual(17);
     const requiredIds = [
       'hc-sr04',
       'mpu6050',
@@ -51,6 +62,13 @@ describe('Hardware Database Integrity', () => {
       'neo-6m-gps',
       'max9814',
       'relay-module-5v',
+      'pca9685',
+      'tb6612fng',
+      'drv8833',
+      'vl53l0x',
+      'a4988',
+      'tmc2209',
+      'mcp2515',
     ];
     for (const id of requiredIds) {
       const sensor = SENSORS.find((s) => s.id === id);
@@ -60,13 +78,23 @@ describe('Hardware Database Integrity', () => {
     }
   });
 
-  it('resolves aliases flexibly for boards and components', () => {
+  it('resolves aliases flexibly for v1 and v2 boards and components', () => {
     expect(resolveBoard('esp-32')?.id).toBe('esp32-devkit-v1');
     expect(resolveBoard('NodeMCU')?.id).toBe('esp8266-nodemcu');
     expect(resolveBoard('Uno R3')?.id).toBe('arduino-uno');
     expect(resolveBoard('nano')?.id).toBe('arduino-nano');
     expect(resolveBoard('pi pico')?.id).toBe('raspberry-pi-pico');
     expect(resolveBoard('Blue Pill')?.id).toBe('stm32f103c8t6-blue-pill');
+    expect(resolveBoard('ESP32-S3')?.id).toBe('esp32-s3-devkitc-1');
+    expect(resolveBoard('ESP32S3')?.id).toBe('esp32-s3-devkitc-1');
+    expect(resolveBoard('ESP32-C3')?.id).toBe('esp32-c3-supermini');
+    expect(resolveBoard('ESP32C3')?.id).toBe('esp32-c3-supermini');
+    expect(resolveBoard('RPi 4')?.id).toBe('raspberry-pi-4-5');
+    expect(resolveBoard('RPi 5')?.id).toBe('raspberry-pi-4-5');
+    expect(resolveBoard('Raspberry Pi')?.id).toBe('raspberry-pi-4-5');
+    expect(resolveBoard('Teensy')?.id).toBe('teensy-4-1');
+    expect(resolveBoard('Mega 2560')?.id).toBe('arduino-mega-2560');
+    expect(resolveBoard('Arduino Mega')?.id).toBe('arduino-mega-2560');
     expect(resolveBoard('nonexistent-board-999')).toBeUndefined();
 
     expect(resolveComponent('hcsr04')?.id).toBe('hc-sr04');
@@ -75,6 +103,13 @@ describe('Hardware Database Integrity', () => {
     expect(resolveComponent('AM2302')?.id).toBe('dht22');
     expect(resolveComponent('SSD1306')?.id).toBe('oled-ssd1306');
     expect(resolveComponent('5v relay')?.id).toBe('relay-module-5v');
+    expect(resolveComponent('PCA9685')?.id).toBe('pca9685');
+    expect(resolveComponent('TB6612')?.id).toBe('tb6612fng');
+    expect(resolveComponent('DRV8833')?.id).toBe('drv8833');
+    expect(resolveComponent('VL53L0X')?.id).toBe('vl53l0x');
+    expect(resolveComponent('A4988')?.id).toBe('a4988');
+    expect(resolveComponent('TMC2209')?.id).toBe('tmc2209');
+    expect(resolveComponent('MCP2515')?.id).toBe('mcp2515');
   });
 });
 
@@ -184,12 +219,14 @@ describe('MCP Server Tools & Pay-Per-Event Billing', () => {
     await client.close();
   });
 
-  it('lists all 3 required MCP tools', async () => {
+  it('lists all 5 required MCP tools', async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
     expect(names).toContain('get_board_pinout');
     expect(names).toContain('check_wiring_compatibility');
     expect(names).toContain('generate_wiring_table');
+    expect(names).toContain('calculate_power_budget');
+    expect(names).toContain('generate_init_code');
   });
 
   it('executes get_board_pinout and charges tool-request', async () => {
@@ -278,5 +315,139 @@ describe('MCP Server Tools & Pay-Per-Event Billing', () => {
     const text = getTextContent(res);
     expect(text).toContain('supportedComponents');
     expect(chargeFn).not.toHaveBeenCalled();
+  });
+
+  it('executes calculate_power_budget and charges tool-request', async () => {
+    const res = await client.callTool({
+      name: 'calculate_power_budget',
+      arguments: {
+        board_name: 'ESP32',
+        power_source: 'lipo_3s',
+        components: ['SG90', 'SG90', 'PCA9685', 'DRV8833'],
+      },
+    });
+    expect(res.isError).toBeFalsy();
+    const text = getTextContent(res);
+    expect(text).toContain('Power Budget Report');
+    expect(text).toContain('OVERHEATING_RISK');
+    expect(text).toContain('DRV8833 over-voltage');
+    expect(chargeFn).toHaveBeenCalledTimes(1);
+    expect(chargeFn).toHaveBeenCalledWith('tool-request');
+  });
+
+  it('returns error without charging on invalid board in calculate_power_budget', async () => {
+    const res = await client.callTool({
+      name: 'calculate_power_budget',
+      arguments: {
+        board_name: 'UnknownBoard',
+        power_source: 'usb_5v',
+        components: ['SG90'],
+      },
+    });
+    expect(res.isError).toBe(true);
+    expect(chargeFn).not.toHaveBeenCalled();
+  });
+
+  it('executes generate_init_code for arduino_cpp and micropython and charges tool-request', async () => {
+    const cppRes = await client.callTool({
+      name: 'generate_init_code',
+      arguments: {
+        board_name: 'ESP32-S3',
+        component_name: 'VL53L0X',
+      },
+    });
+    expect(cppRes.isError).toBeFalsy();
+    const cppText = getTextContent(cppRes);
+    expect(cppText).toContain('Wire.begin');
+    expect(cppText).toContain('0x29');
+    expect(chargeFn).toHaveBeenCalledTimes(1);
+
+    const pyRes = await client.callTool({
+      name: 'generate_init_code',
+      arguments: {
+        board_name: 'Raspberry Pi Pico',
+        component_name: 'HC-SR04',
+        framework: 'micropython',
+      },
+    });
+    expect(pyRes.isError).toBeFalsy();
+    const pyText = getTextContent(pyRes);
+    expect(pyText).toContain('from machine import Pin, time_pulse_us');
+    expect(pyText).toContain('LEVEL SHIFTING REQUIRED');
+    expect(chargeFn).toHaveBeenCalledTimes(2);
+    expect(chargeFn).toHaveBeenLastCalledWith('tool-request');
+  });
+
+  it('returns error without charging on invalid component in generate_init_code', async () => {
+    const res = await client.callTool({
+      name: 'generate_init_code',
+      arguments: {
+        board_name: 'Teensy 4.1',
+        component_name: 'NonExistentSensor',
+        framework: 'arduino_cpp',
+      },
+    });
+    expect(res.isError).toBe(true);
+    expect(chargeFn).not.toHaveBeenCalled();
+  });
+});
+
+describe('v2.0 Hardware Rules, Power Budget & Init Code Logic', () => {
+  it('flags missing native ADC on Raspberry Pi 4 / 5 with MAX9814', () => {
+    const rpi = resolveBoard('RPi 5')!;
+    const report = checkWiringCompatibility(rpi, ['MAX9814']);
+    expect(report.overallStatus).toBe('incompatible_without_adaptation');
+    expect(report.issues.some((i) => i.title.includes('NO native ADC'))).toBe(true);
+  });
+
+  it('flags MCP2515 5V MISO/INT mismatch on Teensy 4.1 and wiring divider', () => {
+    const teensy = resolveBoard('Teensy 4.1')!;
+    const mcp2515 = resolveComponent('MCP2515')!;
+    const report = checkWiringCompatibility(teensy, ['MCP2515']);
+    expect(report.issues.some((i) => i.code === 'LOGIC_LEVEL_MISMATCH')).toBe(true);
+    const table = generateWiringTable(teensy, mcp2515);
+    expect(table.requiresLevelShifting).toBe(true);
+    expect(table.markdown).toContain('1 kΩ');
+  });
+
+  it('flags VL53L0X on 5V Arduino Mega 2560 and notes 100 uF cap on A4988/TMC2209', () => {
+    const mega = resolveBoard('Mega 2560')!;
+    const report = checkWiringCompatibility(mega, ['VL53L0X']);
+    expect(report.issues.some((i) => i.code === 'LOGIC_LEVEL_MISMATCH')).toBe(true);
+
+    const a4988 = resolveComponent('A4988')!;
+    const tmc2209 = resolveComponent('TMC2209')!;
+    expect(generateWiringTable(mega, a4988).markdown).toContain('100 µF');
+    expect(generateWiringTable(mega, tmc2209).markdown).toContain('100 µF');
+  });
+
+  it('computes LDO thermal dissipation, USB overflow, and duplicate loads in calculatePowerBudget', () => {
+    const esp32 = resolveBoard('ESP32')!;
+    const lipoBudget = calculatePowerBudget(esp32, 'lipo_3s', ['SG90', 'SG90', 'SG90']);
+    expect(lipoBudget.components.find((c) => c.id === 'sg90-servo')?.count).toBe(3);
+    expect(lipoBudget.totals.externalPeakMa).toBe(2400);
+    expect(lipoBudget.regulatorAnalysis.estimatedLdoDissipationWatts).toBeGreaterThan(2);
+    expect(lipoBudget.riskFlags.some((f) => f.code === 'OVERHEATING_RISK')).toBe(true);
+
+    const usbBudget = calculatePowerBudget(esp32, 'usb_5v', ['SG90', 'A4988']);
+    expect(usbBudget.riskFlags.some((f) => f.code === 'USB_CURRENT_LIMIT')).toBe(true);
+    expect(usbBudget.riskFlags.some((f) => f.code === 'MOTOR_VOLTAGE_NEEDED')).toBe(true);
+
+    const rpi = resolveBoard('RPi 4')!;
+    const rpiBudget = calculatePowerBudget(rpi, 'lipo_2s', ['VL53L0X']);
+    expect(rpiBudget.riskFlags.some((f) => f.code === 'VOLTAGE_INCOMPATIBILITY')).toBe(true);
+  });
+
+  it('matches init code pin definitions to generate_wiring_table output', () => {
+    const esp32s3 = resolveBoard('ESP32-S3')!;
+    const hcSr04 = resolveComponent('HC-SR04')!;
+    const table = generateWiringTable(esp32s3, hcSr04);
+    const trigRow = table.rows.find((r) => r.componentPin.startsWith('TRIG'))!;
+    const echoRow = table.rows.find((r) => r.componentPin.startsWith('ECHO'))!;
+
+    const init = generateInitCode(esp32s3, hcSr04, 'arduino_cpp');
+    expect(init.pinDefines.HC_SR04_TRIG_PIN).toBe(trigRow.boardPin);
+    expect(init.pinDefines.HC_SR04_ECHO_PIN).toBe(echoRow.boardPin);
+    expect(init.code).toContain('LEVEL SHIFTING REQUIRED');
   });
 });
