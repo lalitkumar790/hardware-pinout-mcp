@@ -1,0 +1,1 @@
+# hardware-pinout-mcp
