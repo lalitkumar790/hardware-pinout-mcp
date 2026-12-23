@@ -2,7 +2,7 @@ import cors from 'cors';
 import express, { type Request, type Response } from 'express';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
-import type { BillingOptions } from './billing.js';
+import { extractActorRequestId, runWithRequestId, type BillingOptions } from './billing.js';
 import { listSupportedBoards, listSupportedComponents } from './lib/resolver.js';
 import { createMcpServer, SERVER_NAME, SERVER_VERSION } from './server.js';
 
@@ -74,7 +74,16 @@ export function createApp(options?: AppOptions): express.Express {
 
   // Streamable HTTP Transport (Stateless mode — ideal for Apify Standby auto-scaling)
   app.post('/mcp', async (req: Request, res: Response) => {
-    const server = createMcpServer(options?.billingOptions);
+    const requestId = extractActorRequestId(req.headers['x-actor-request-id']);
+    const billingOptions: BillingOptions | undefined =
+      options?.billingOptions || requestId
+        ? {
+            ...options?.billingOptions,
+            ...(requestId ? { requestId } : {}),
+          }
+        : undefined;
+
+    const server = createMcpServer(billingOptions);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
     });
@@ -85,8 +94,10 @@ export function createApp(options?: AppOptions): express.Express {
     });
 
     try {
-      await server.connect(transport);
-      await transport.handleRequest(req, res, req.body);
+      await runWithRequestId(requestId, async () => {
+        await server.connect(transport);
+        await transport.handleRequest(req, res, req.body);
+      });
     } catch (err) {
       console.error('Error handling Streamable HTTP /mcp POST:', err);
       if (!res.headersSent) {
@@ -157,8 +168,9 @@ export function createApp(options?: AppOptions): express.Express {
       return;
     }
 
+    const requestId = extractActorRequestId(req.headers['x-actor-request-id']);
     try {
-      await transport.handlePostMessage(req, res, req.body);
+      await runWithRequestId(requestId, () => transport.handlePostMessage(req, res, req.body));
     } catch (err) {
       console.error('Error handling legacy SSE /messages POST:', err);
       if (!res.headersSent) {
