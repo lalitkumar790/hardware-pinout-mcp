@@ -1,0 +1,24 @@
+Hardware Pinout MCP Public Documentation & MCP Registry Metadata Notice
+Copyright (c) 2026 Lalit Kumar (lalitkumar790)
+
+1. Scope of This Repository
+This public repository contains only public documentation (README.md),
+Official MCP Registry metadata (server.json), and the GitHub OIDC registry
+publishing workflow (.github/workflows/publish-mcp-registry.yml) for the
+hosted Hardware Pinout MCP server (`io.github.lalitkumar790/hardware-pinout-mcp`).
+
+2. Proprietary Hosted Service & Dataset
+The hosted cloud server source code, Docker configuration, billing logic, and
+verified hardware/pinout dataset powering
+https://apify.com/sikarwar_lalit/hardware-pinout-mcp are proprietary and
+All Rights Reserved. No license is granted to copy, modify, redistribute, or
+operate the hosted cloud service implementation or its underlying database.
+
+3. Documentation & Metadata
+You may view, copy, and share the configuration snippets and metadata in this
+repository solely to discover, evaluate, or connect MCP clients to Hardware
+Pinout MCP.
+
+4. Disclaimer
+THIS DOCUMENTATION AND THE HOSTED SERVICE ARE PROVIDED "AS IS", WITHOUT
+WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
