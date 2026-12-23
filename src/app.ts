@@ -47,7 +47,13 @@ export function createApp(options?: AppOptions): express.Express {
         'generate_wiring_table',
         'calculate_power_budget',
         'generate_init_code',
+        'allocate_project_pins',
+        'export_wokwi_diagram',
+        'generate_bom',
+        'diagnose_hardware_fault',
       ],
+      resources: ['hardware://catalog', 'pinout://board/{board_name}', 'pinout://component/{component_name}'],
+      prompts: ['plan-wiring', 'audit-circuit'],
       supportedBoards: listSupportedBoards().length,
       supportedComponents: listSupportedComponents().length,
       monetization: {

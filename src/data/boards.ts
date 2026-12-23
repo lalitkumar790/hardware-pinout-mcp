@@ -700,4 +700,258 @@ export const BOARDS: BoardSpec[] = [
       'Onboard 3.3V rail is limited to ONLY 50 mA.',
     ],
   },
+  {
+    id: 'raspberry-pi-pico-2',
+    name: 'Raspberry Pi Pico 2',
+    aliases: ['pico 2', 'rp2350', 'raspberry pi pico 2', 'pi pico 2', 'pico2', 'pico 2 w', 'rpi pico 2'],
+    mcu: 'RP2350A',
+    architecture: 'Dual ARM Cortex-M33 / Dual Hazard3 RISC-V @ 150 MHz',
+    operatingVoltage: 3.3,
+    logicLevel: 3.3,
+    inputVoltageRange: '5V via Micro-USB (VBUS), or 1.8V–5.5V on VSYS (RT6150B buck-boost)',
+    fiveVoltTolerantPins: [
+      'GP0', 'GP1', 'GP2', 'GP3', 'GP4', 'GP5', 'GP6', 'GP7', 'GP8', 'GP9', 'GP10', 'GP11',
+      'GP12', 'GP13', 'GP14', 'GP15', 'GP16', 'GP17', 'GP18', 'GP19', 'GP20', 'GP21', 'GP22',
+    ],
+    maxCurrentPerPinMa: 12,
+    recommendedCurrentPerPinMa: 4,
+    totalGpioCurrentMaxMa: 50,
+    powerRails: {
+      rail3v3MaxMa: 300,
+      rail5vMaxMa: 500,
+      notes: '3.3V rail supplies ~300 mA max (RT6150B). Total combined GPIO current MUST NOT exceed 50 mA. Note: digital GPIOs (GP0–GP22) are 5V-tolerant ONLY while IOVDD=3.3V is powered!',
+    },
+    safeGpios: ['GP0', 'GP1', 'GP2', 'GP3', 'GP4', 'GP5', 'GP6', 'GP7', 'GP8', 'GP9', 'GP10', 'GP11', 'GP12', 'GP13', 'GP14', 'GP15', 'GP16', 'GP17', 'GP18', 'GP19', 'GP20', 'GP21', 'GP22', 'GP26', 'GP27', 'GP28'],
+    inputOnlyPins: [],
+    strappingPins: [
+      { pin: 'GP26–GP28 (ADC)', severity: 'error', reason: 'ADC-capable pins (ADC0–ADC2) are NOT 5V-tolerant! Exceeding 3.3V damages the RP2350 ADC inputs (and note RP2350-E9 erratum on unpowered/pulldown behavior).' },
+      { pin: 'GP0–GP22 (unpowered)', severity: 'warning', reason: 'RP2350 digital GPIOs are 5V-tolerant ONLY while IOVDD is powered at 3.3V — never apply 5V while the Pico 2 is unpowered!' },
+      { pin: 'GP23 / GP24 / GP29', severity: 'warning', reason: 'Internal SMPS PS, VBUS sense, and VSYS/3 ADC3 pins (not broken out).' },
+      { pin: 'GP25', severity: 'info', reason: 'Connected to onboard green LED on standard Pico 2 (wireless SPI on Pico 2 W).' },
+    ],
+    adc: {
+      pins: ['GP26', 'GP27', 'GP28'],
+      resolutionBits: 12,
+      referenceVoltage: 3.3,
+      notes: '3 external 12-bit ADC channels (GP26–GP28). Strictly 0–3.3V max (NOT 5V-tolerant!).',
+    },
+    pwm: {
+      pins: ['GP0', 'GP1', 'GP2', 'GP3', 'GP4', 'GP5', 'GP6', 'GP7', 'GP8', 'GP9', 'GP10', 'GP11', 'GP12', 'GP13', 'GP14', 'GP15', 'GP16', 'GP17', 'GP18', 'GP19', 'GP20', 'GP21', 'GP22', 'GP26', 'GP27', 'GP28'],
+      notes: '12 PWM slices (24 channels) + 3 PIO blocks (12 programmable state machines for custom WS2812/I2S/STEP/UART protocols!).',
+    },
+    i2c: {
+      buses: [
+        { name: 'I2C0 (Default)', sda: 'GP4', scl: 'GP5', isDefault: true, notes: '5V-tolerant digital pins while powered at 3.3V.' },
+        { name: 'I2C1', sda: 'GP2', scl: 'GP3', isDefault: false },
+      ],
+      remappable: true,
+    },
+    spi: {
+      buses: [
+        { name: 'SPI0 (Default)', mosi: 'GP19', miso: 'GP16', sck: 'GP18', cs: 'GP17', isDefault: true, notes: '5V-tolerant digital pins while powered at 3.3V.' },
+        { name: 'SPI1', mosi: 'GP11', miso: 'GP12', sck: 'GP10', cs: 'GP13', isDefault: false },
+      ],
+      remappable: true,
+    },
+    uart: {
+      buses: [
+        { name: 'UART0 (Default)', tx: 'GP0', rx: 'GP1', isDefault: true, sharedWithUsbSerial: false, notes: 'Separate from native USB CDC; free for GPS/Modbus/sensors.' },
+        { name: 'UART1', tx: 'GP4', rx: 'GP5', isDefault: false, sharedWithUsbSerial: false, notes: 'Shares default pins with I2C0 — remap one when using both.' },
+      ],
+      remappable: true,
+    },
+    notes: [
+      'RP2350 digital GPIOs (GP0–GP22) are 5V-tolerant ONLY while powered at 3.3V; ADC pins (GP26–GP28) are strictly 3.3V max.',
+      'Features 3 PIO blocks (12 state machines) alongside 2× I2C, 2× SPI, and 2× UART.',
+      'Total combined GPIO output current across all pins is limited to 50 mA.',
+    ],
+  },
+  {
+    id: 'nvidia-jetson-orin-nano',
+    name: 'NVIDIA Jetson Orin Nano',
+    aliases: ['jetson orin nano', 'jetson', 'orin nano', 'jetson orin', 'nvidia jetson', 'jetson nano'],
+    mcu: 'NVIDIA Orin SoC (6-Core ARM Cortex-A78AE + Ampere GPU)',
+    architecture: 'ARMv8.2-A 64-bit + 1024-core Ampere GPU (up to 67 TOPS)',
+    operatingVoltage: 3.3,
+    logicLevel: 3.3,
+    inputVoltageRange: '9V–19V DC via carrier barrel jack (5V/3.3V rails regulated on carrier board)',
+    fiveVoltTolerantPins: 'none',
+    maxCurrentPerPinMa: 2,
+    recommendedCurrentPerPinMa: 1,
+    totalGpioCurrentMaxMa: 20,
+    powerRails: {
+      rail3v3MaxMa: 1000,
+      rail5vMaxMa: 2000,
+      notes: 'CRITICAL: 40-pin header GPIOs go through TI TXB0108 bidirectional level shifters with ~1 mA recommended / 2 mA MAX drive current! Connecting LEDs, relays, or low-value pull-ups directly fails or oscillates — ALWAYS use external MOSFETs or buffers (e.g., 74LVC245 / ULN2003)!',
+    },
+    safeGpios: ['Pin 7 (GPIO9)', 'Pin 11 (UART1_RTS)', 'Pin 12 (I2S0_SCLK)', 'Pin 13 (SPI1_SCK)', 'Pin 15 (GPIO12)', 'Pin 16 (SPI1_CS1)', 'Pin 18 (SPI1_CS0)', 'Pin 22 (SPI1_MISO)', 'Pin 29 (GPIO1)', 'Pin 31 (GPIO11)', 'Pin 32 (PWM)', 'Pin 33 (PWM)', 'Pin 36 (UART1_CTS)', 'Pin 37 (SPI2_MOSI)'],
+    inputOnlyPins: [],
+    strappingPins: [
+      { pin: 'ALL 40-Pin GPIOs (TXB0108)', severity: 'error', reason: 'EXTREMELY LOW DRIVE CURRENT (~1 mA rec / 2 mA max) and strictly 3.3V! Always buffer outputs with MOSFETs, transistors, or 74-series drivers.' },
+      { pin: 'Pin 3 / Pin 5 (I2C Bus 7)', severity: 'info', reason: 'Hardware I2C7 (SDA/SCL) with onboard pull-ups to 3.3V. Safe for low-current 3.3V I2C sensors.' },
+      { pin: 'Pin 8 / Pin 10 (UART1)', severity: 'warning', reason: '3.3V UART (/dev/ttyTHS1 or ttyS0) — disable serial console if used for sensors/GPS.' },
+      { pin: 'Pins 2 & 4 (5V)', severity: 'error', reason: 'Direct 5V rail! Accidentally shorting to any 3.3V header pin destroys the TXB0108/carrier board.' },
+    ],
+    adc: {
+      pins: [],
+      resolutionBits: 0,
+      referenceVoltage: 0,
+      notes: 'NO native ADC! Add an external 3.3V I2C/SPI ADC (ADS1115 or MCP3008) for analog sensors.',
+    },
+    pwm: {
+      pins: ['Pin 15 (GPIO12)', 'Pin 32 (PWM)', 'Pin 33 (PWM)'],
+      notes: 'Hardware PWM requires configuring the pinmux with jetson-io.py first (and use PCA9685 for servos!).',
+    },
+    i2c: {
+      buses: [
+        { name: 'I2C Bus 7 (Default)', sda: 'Pin 3 (I2C_GP1_DAT)', scl: 'Pin 5 (I2C_GP1_CLK)', isDefault: true, notes: '3.3V I2C header pins 3/5.' },
+        { name: 'I2C Bus 1', sda: 'Pin 27 (I2C_GP2_DAT)', scl: 'Pin 28 (I2C_GP2_CLK)', isDefault: false },
+      ],
+      remappable: false,
+    },
+    spi: {
+      buses: [
+        { name: 'SPI1 (Default)', mosi: 'Pin 19 (SPI1_MOSI)', miso: 'Pin 21 (SPI1_MISO)', sck: 'Pin 23 (SPI1_SCK)', cs: 'Pin 24 (SPI1_CS0)', isDefault: true, notes: 'Enable SPI via jetson-io.py.' },
+      ],
+      remappable: false,
+    },
+    uart: {
+      buses: [
+        { name: 'UART1 (Default)', tx: 'Pin 8 (UART1_TX)', rx: 'Pin 10 (UART1_RX)', isDefault: true, sharedWithUsbSerial: false, notes: 'Strictly 3.3V logic — use voltage divider for 5V devices!' },
+      ],
+      remappable: false,
+    },
+    notes: [
+      'Strictly 3.3V logic — NOT 5V-tolerant on ANY 40-pin header pin.',
+      'GPIO drive current is ONLY ~1 mA recommended / 2 mA max (TI TXB0108 shifter) — NEVER drive LEDs, relays, or motors directly!',
+      'NO native ADC — use an external I2C/SPI ADC (ADS1115 / MCP3008).',
+    ],
+  },
+  {
+    id: 'seeed-xiao-esp32s3',
+    name: 'Seeed Studio XIAO ESP32S3',
+    aliases: ['xiao esp32s3', 'xiao s3', 'seeed studio xiao esp32s3', 'seeed xiao esp32s3', 'xiao esp32-s3', 'xiao-s3'],
+    mcu: 'ESP32-S3R8 (8 MB Flash / 8 MB Octal PSRAM)',
+    architecture: 'Xtensa Dual-Core LX7 @ 240 MHz',
+    operatingVoltage: 3.3,
+    logicLevel: 3.3,
+    inputVoltageRange: '5V via USB-C or 5V pin; 3.7V LiPo on bottom BAT+/BAT- pads (onboard charger)',
+    fiveVoltTolerantPins: 'none',
+    maxCurrentPerPinMa: 40,
+    recommendedCurrentPerPinMa: 20,
+    totalGpioCurrentMaxMa: 200,
+    powerRails: {
+      rail3v3MaxMa: 500,
+      rail5vMaxMa: 500,
+      notes: 'Compact LDO supplies ~500 mA max (Wi-Fi TX bursts draw 240–350 mA). Bottom BAT+/BAT- pads connect to onboard 3.7V LiPo charger (~100 mA) — NEVER connect 5V directly to BAT+!',
+    },
+    safeGpios: ['D0 (GPIO1)', 'D1 (GPIO2)', 'D3 (GPIO4)', 'D4 (GPIO5)', 'D5 (GPIO6)', 'D8 (GPIO7)', 'D9 (GPIO8)', 'D10 (GPIO9)', 'D6 (GPIO43)', 'D7 (GPIO44)'],
+    inputOnlyPins: [],
+    strappingPins: [
+      { pin: 'D2 (GPIO3)', severity: 'warning', reason: 'JTAG signal source strapping pin — avoid strong external pull-up/pull-down during boot.' },
+      { pin: 'GPIO0 (BOOT button)', severity: 'error', reason: 'Boot mode strapping pin (tiny onboard button; not on main header).' },
+      { pin: 'GPIO21 (User LED)', severity: 'info', reason: 'Connected to onboard orange user LED (active-LOW).' },
+      { pin: 'BAT+ / BAT- Pads', severity: 'error', reason: 'Strictly for single-cell 3.7V/4.2V LiPo battery ONLY! Connecting 5V or 2S LiPo damages the onboard charger IC.' },
+    ],
+    adc: {
+      pins: ['D0 (GPIO1)', 'D1 (GPIO2)', 'D2 (GPIO3)', 'D3 (GPIO4)', 'D4 (GPIO5)', 'D5 (GPIO6)', 'D8 (GPIO7)', 'D9 (GPIO8)', 'D10 (GPIO9)'],
+      resolutionBits: 12,
+      referenceVoltage: 3.3,
+      notes: 'All 9 header analog pins belong to ADC1 (Wi-Fi safe!). Strictly 0–3.3V max!',
+    },
+    pwm: {
+      pins: ['D0 (GPIO1)', 'D1 (GPIO2)', 'D3 (GPIO4)', 'D4 (GPIO5)', 'D5 (GPIO6)', 'D8 (GPIO7)', 'D9 (GPIO8)', 'D10 (GPIO9)'],
+      notes: '8 LEDC PWM channels assignable to any exposed GPIO.',
+    },
+    i2c: {
+      buses: [
+        { name: 'I2C0 (Default Wire)', sda: 'D4 (GPIO5)', scl: 'D5 (GPIO6)', isDefault: true, notes: 'Fully remappable.' },
+      ],
+      remappable: true,
+    },
+    spi: {
+      buses: [
+        { name: 'FSPI (Default)', mosi: 'D10 (GPIO9)', miso: 'D9 (GPIO8)', sck: 'D8 (GPIO7)', cs: 'D3 (GPIO4)', isDefault: true },
+      ],
+      remappable: true,
+    },
+    uart: {
+      buses: [
+        { name: 'UART0 (Header)', tx: 'D6 (GPIO43)', rx: 'D7 (GPIO44)', isDefault: true, sharedWithUsbSerial: false, notes: 'USB-C uses native USB CDC, so D6/D7 are free for GPS/Modbus/serial sensors!' },
+      ],
+      remappable: true,
+    },
+    notes: [
+      'Strictly 3.3V logic — NOT 5V-tolerant.',
+      'All 9 ADC-capable header pins (D0–D5, D8–D10) are on ADC1 and remain usable while Wi-Fi is active!',
+      'Keep D2 (GPIO3) free of hard strapping pulls; use bottom BAT+/BAT- pads strictly for a 1S 3.7V LiPo.',
+    ],
+  },
+  {
+    id: 'stm32f411-black-pill',
+    name: 'STM32F411 Black Pill',
+    aliases: ['black pill', 'stm32f411', 'stm32f411 black pill', 'stm32f411ceu6', 'blackpill', 'weact black pill', 'f411'],
+    mcu: 'STM32F411CEU6',
+    architecture: 'ARM Cortex-M4F @ 100 MHz (Single-Precision FPU)',
+    operatingVoltage: 3.3,
+    logicLevel: 3.3,
+    inputVoltageRange: '5V via USB-C or 5V pin (max ~5.5V; onboard 3.3V LDO)',
+    fiveVoltTolerantPins: [
+      'PA8', 'PA9', 'PA10', 'PA11', 'PA12', 'PA15',
+      'PB3', 'PB4', 'PB6', 'PB7', 'PB8', 'PB9', 'PB10', 'PB12', 'PB13', 'PB14', 'PB15',
+    ],
+    maxCurrentPerPinMa: 25,
+    recommendedCurrentPerPinMa: 8,
+    totalGpioCurrentMaxMa: 120,
+    powerRails: {
+      rail3v3MaxMa: 300,
+      rail5vMaxMa: 500,
+      notes: 'Typical onboard 3.3V LDO supports ~250–300 mA. Total VDD/VSS pin current max is 120 mA; PC13/14/15 max 3 mA (RTC domain).',
+    },
+    safeGpios: ['PA0', 'PA1', 'PA2', 'PA3', 'PA4', 'PA5', 'PA6', 'PA7', 'PA8', 'PA9', 'PA10', 'PB0', 'PB1', 'PB5', 'PB6', 'PB7', 'PB8', 'PB9', 'PB10', 'PB12', 'PB13', 'PB14', 'PB15'],
+    inputOnlyPins: [],
+    strappingPins: [
+      { pin: 'BOOT0', severity: 'error', reason: 'Hold BOOT0 while pressing NRST to enter USB DFU bootloader; keep LOW for normal Flash boot.' },
+      { pin: 'PA13 / PA14', severity: 'warning', reason: 'SWD debug pins (SWDIO / SWCLK) — keep free for ST-Link flashing.' },
+      { pin: 'PA11 / PA12', severity: 'warning', reason: 'USB-C D- / D+ lines — do not reassign when using USB CDC/DFU.' },
+      { pin: 'PC13', severity: 'warning', reason: 'Onboard blue active-LOW LED (RTC domain, max 3 mA).' },
+      { pin: 'PC14 / PC15', severity: 'warning', reason: '32.768 kHz LSE crystal pins — do not use as general GPIOs.' },
+    ],
+    adc: {
+      pins: ['PA0', 'PA1', 'PA2', 'PA3', 'PA4', 'PA5', 'PA6', 'PA7', 'PB0', 'PB1'],
+      resolutionBits: 12,
+      referenceVoltage: 3.3,
+      notes: '10 channels, 12-bit ADC. CRITICAL: NONE of the ADC pins (PA0–PA7, PB0–PB1) are 5V-tolerant!',
+    },
+    pwm: {
+      pins: ['PA0', 'PA1', 'PA2', 'PA3', 'PA6', 'PA7', 'PA8', 'PA9', 'PA10', 'PB0', 'PB1', 'PB6', 'PB7', 'PB8', 'PB9', 'PB10'],
+      notes: 'Hardware timers TIM1–TIM5 & TIM9–TIM11.',
+    },
+    i2c: {
+      buses: [
+        { name: 'I2C1 (Default)', sda: 'PB7', scl: 'PB6', isDefault: true, notes: '5V-tolerant (FT) pins!' },
+        { name: 'I2C2', sda: 'PB3', scl: 'PB10', isDefault: false, notes: '5V-tolerant (FT) pins.' },
+      ],
+      remappable: true,
+    },
+    spi: {
+      buses: [
+        { name: 'SPI1 (Default)', mosi: 'PA7', miso: 'PA6', sck: 'PA5', cs: 'PA4', isDefault: true, notes: 'NOT 5V-tolerant! Use SPI2 for 5V modules or add a divider on MISO.' },
+        { name: 'SPI2', mosi: 'PB15', miso: 'PB14', sck: 'PB13', cs: 'PB12', isDefault: false, notes: '5V-tolerant (FT) pins!' },
+      ],
+      remappable: false,
+    },
+    uart: {
+      buses: [
+        { name: 'USART1 (Default)', tx: 'PA9', rx: 'PA10', isDefault: true, sharedWithUsbSerial: false, notes: '5V-tolerant (FT) pins!' },
+        { name: 'USART2', tx: 'PA2', rx: 'PA3', isDefault: false, sharedWithUsbSerial: false, notes: 'NOT 5V-tolerant.' },
+      ],
+      remappable: true,
+    },
+    notes: [
+      '3.3V logic output HIGH; clearly marked FT pins (PA8–12, PA15, PB3–4, PB6–10, PB12–15) are 5V-tolerant.',
+      'PA0–PA7 and PB0–PB1 (ADC1, SPI1, USART2) are NOT 5V-tolerant — exceeding 3.3V causes permanent damage!',
+      'USB-C DFU bootloader supported natively via BOOT0 + NRST.',
+    ],
+  },
 ];

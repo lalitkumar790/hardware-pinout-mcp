@@ -225,6 +225,32 @@ export function checkWiringCompatibility(
       }
     }
 
+    // --- 4b. Jetson Orin Nano low GPIO drive current (TXB0108) ---
+    if (board.id === 'nvidia-jetson-orin-nano' && (comp.category === 'relay' || comp.category === 'motor_driver' || comp.category === 'stepper_driver' || comp.id === 'max485')) {
+      issues.push({
+        code: 'PIN_BUDGET_WARNING',
+        severity: 'warning',
+        component: comp.name,
+        title: `Buffer ${board.name} GPIO outputs for ${comp.name} (TXB0108 ≤2 mA!)`,
+        detail: `${board.name}'s 40-pin header routes through TI TXB0108 shifters (~1 mA recommended / 2 mA max). Direct connection to resistive/inductive/opto loads causes droop or oscillation.`,
+        recommendation: `Insert a MOSFET/transistor driver or logic buffer (e.g., 74LVC245 / ULN2003 / BS170) between Jetson GPIOs and ${comp.name}.`,
+      });
+    }
+
+    // --- 4c. BNO055/BNO085 I2C clock-stretching note ---
+    if (comp.id === 'bno055-bno085' && (board.id === 'raspberry-pi-4-5' || board.id.startsWith('esp32') || board.id === 'seeed-xiao-esp32s3' || board.id === 'nvidia-jetson-orin-nano')) {
+      issues.push({
+        code: 'COMPONENT_NOTE',
+        severity: 'warning',
+        component: comp.name,
+        title: `I2C clock-stretching caveat for ${comp.name} on ${board.name}`,
+        detail: `${comp.name} holds SCL LOW for several milliseconds during internal fusion reads, which can trigger I2C timeouts or corrupt frames on ${board.name}.`,
+        recommendation: board.id === 'raspberry-pi-4-5'
+          ? `Lower I2C clock to 50 kHz (dtparam=i2c_arm_baudrate=50000), use software I2C, or switch to UART/SPI mode.`
+          : `Set Wire.setTimeOut(100) and lower clock to 100 kHz (or use UART/SPI mode).`,
+      });
+    }
+
     // --- 5. STM32 single-pin tolerance reminder for non-5V-tolerant inputs ---
     if (
       board.id === 'stm32f103c8t6-blue-pill' &&

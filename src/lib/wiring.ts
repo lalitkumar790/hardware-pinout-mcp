@@ -49,9 +49,14 @@ function createPinPool(board: BoardSpec): PinPool {
       case 'esp8266-nodemcu':
         return ['D5 (GPIO14)', 'D6 (GPIO12)', 'D7 (GPIO13)', 'D1 (GPIO5)', 'D2 (GPIO4)'];
       case 'raspberry-pi-pico':
+      case 'raspberry-pi-pico-2':
         return ['GP15', 'GP14', 'GP13', 'GP12', 'GP11', 'GP10', 'GP9', 'GP8', 'GP7', 'GP6'];
       case 'raspberry-pi-4-5':
         return ['GPIO12', 'GPIO13', 'GPIO18', 'GPIO19', 'GPIO22', 'GPIO23', 'GPIO24', 'GPIO25'];
+      case 'nvidia-jetson-orin-nano':
+        return ['Pin 32 (PWM)', 'Pin 33 (PWM)', 'Pin 15 (GPIO12)'];
+      case 'seeed-xiao-esp32s3':
+        return ['D0 (GPIO1)', 'D1 (GPIO2)', 'D3 (GPIO4)', 'D8 (GPIO7)', 'D9 (GPIO8)', 'D10 (GPIO9)'];
       case 'teensy-4-1':
         return ['2', '3', '4', '5', '6', '7', '8', '9', '14', '15', '22', '23'];
       default:
@@ -68,6 +73,8 @@ function createPinPool(board: BoardSpec): PinPool {
         return ['GPIO4', 'GPIO5', 'GPIO6', 'GPIO7', 'GPIO15', 'GPIO16', 'GPIO17', 'GPIO18', 'GPIO1', 'GPIO2', 'GPIO21', 'GPIO38', 'GPIO39', 'GPIO40'];
       case 'esp32-c3-supermini':
         return ['GPIO0', 'GPIO1', 'GPIO3', 'GPIO4', 'GPIO5', 'GPIO10', 'GPIO6', 'GPIO7'];
+      case 'seeed-xiao-esp32s3':
+        return ['D0 (GPIO1)', 'D1 (GPIO2)', 'D3 (GPIO4)', 'D8 (GPIO7)', 'D9 (GPIO8)', 'D10 (GPIO9)', 'D6 (GPIO43)', 'D7 (GPIO44)'];
       case 'esp8266-nodemcu':
         return ['D5 (GPIO14)', 'D6 (GPIO12)', 'D7 (GPIO13)', 'D1 (GPIO5)', 'D2 (GPIO4)'];
       case 'arduino-uno':
@@ -76,9 +83,12 @@ function createPinPool(board: BoardSpec): PinPool {
       case 'arduino-mega-2560':
         return ['D22', 'D23', 'D24', 'D25', 'D26', 'D27', 'D28', 'D29', 'D30', 'D31', 'D32', 'D33', 'D4', 'D5', 'D6', 'D7'];
       case 'raspberry-pi-pico':
+      case 'raspberry-pi-pico-2':
         return ['GP2', 'GP3', 'GP6', 'GP7', 'GP8', 'GP9', 'GP10', 'GP11', 'GP12', 'GP13', 'GP14', 'GP15'];
       case 'raspberry-pi-4-5':
         return ['GPIO17', 'GPIO27', 'GPIO22', 'GPIO23', 'GPIO24', 'GPIO25', 'GPIO5', 'GPIO6', 'GPIO16', 'GPIO20', 'GPIO21', 'GPIO26'];
+      case 'nvidia-jetson-orin-nano':
+        return ['Pin 7 (GPIO9)', 'Pin 11 (UART1_RTS)', 'Pin 15 (GPIO12)', 'Pin 29 (GPIO1)', 'Pin 31 (GPIO11)', 'Pin 32 (PWM)', 'Pin 33 (PWM)', 'Pin 37 (SPI2_MOSI)'];
       case 'teensy-4-1':
         return ['2', '3', '4', '5', '6', '9', '14', '15', '20', '21', '22', '23', '28', '29', '30', '31'];
       default:
