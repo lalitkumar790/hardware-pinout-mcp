@@ -1,9 +1,11 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { Actor } from 'apify';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { createApp } from '../src/app.js';
+import { extractActorRequestId } from '../src/billing.js';
 
 describe('Express HTTP & MCP Streamable HTTP Transport', () => {
   let server: http.Server;
@@ -117,5 +119,108 @@ describe('Express HTTP & MCP Streamable HTTP Transport', () => {
       body: JSON.stringify({}),
     });
     expect(badMsg.status).toBe(404);
+  });
+
+  it('extractActorRequestId handles string, string[], whitespace, and undefined safely', () => {
+    expect(extractActorRequestId('req-123')).toBe('req-123');
+    expect(extractActorRequestId('  req-trim  ')).toBe('req-trim');
+    expect(extractActorRequestId(['', '  ', 'req-arr-1', 'req-arr-2'])).toBe('req-arr-1');
+    expect(extractActorRequestId('   ')).toBeUndefined();
+    expect(extractActorRequestId([])).toBeUndefined();
+    expect(extractActorRequestId(undefined)).toBeUndefined();
+  });
+
+  it('forwards X-Actor-Request-ID header to Actor.charge on POST /mcp tools/call', async () => {
+    const prevAtHome = process.env.APIFY_IS_AT_HOME;
+    const prevPpe = process.env.APIFY_PAY_PER_EVENT_ENABLED;
+    process.env.APIFY_IS_AT_HOME = '1';
+    process.env.APIFY_PAY_PER_EVENT_ENABLED = 'true';
+
+    const chargeSpy = vi.spyOn(Actor, 'charge').mockResolvedValue({
+      eventChargeLimitReached: false,
+      chargedCount: 1,
+      chargeableWithinLimit: { 'tool-request': 100 },
+    });
+
+    const ppeApp = createApp();
+    const ppeServer = ppeApp.listen(0, '127.0.0.1');
+    await new Promise<void>((resolve) => ppeServer.once('listening', () => resolve()));
+    const ppePort = (ppeServer.address() as AddressInfo).port;
+    const ppeUrl = `http://127.0.0.1:${ppePort}/mcp`;
+
+    try {
+      const payload = JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'get_board_pinout',
+          arguments: { board_name: 'ESP32' },
+        },
+      });
+
+      // With X-Actor-Request-ID (multi-tenant Apify Standby)
+      const resWithId = await fetch(ppeUrl, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          'X-Actor-Request-ID': 'req-mt-standby-42',
+        },
+        body: payload,
+      });
+      expect(resWithId.status).toBe(200);
+      expect(chargeSpy).toHaveBeenCalledWith({
+        eventName: 'tool-request',
+        count: 1,
+        requestId: 'req-mt-standby-42',
+      });
+
+      // Without X-Actor-Request-ID (single-tenant / local run compatibility)
+      chargeSpy.mockClear();
+      const resWithoutId = await fetch(ppeUrl, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+        },
+        body: payload,
+      });
+      expect(resWithoutId.status).toBe(200);
+      expect(chargeSpy).toHaveBeenCalledWith({
+        eventName: 'tool-request',
+        count: 1,
+      });
+    } finally {
+      chargeSpy.mockRestore();
+      if (prevAtHome === undefined) delete process.env.APIFY_IS_AT_HOME;
+      else process.env.APIFY_IS_AT_HOME = prevAtHome;
+      if (prevPpe === undefined) delete process.env.APIFY_PAY_PER_EVENT_ENABLED;
+      else process.env.APIFY_PAY_PER_EVENT_ENABLED = prevPpe;
+      await new Promise<void>((resolve, reject) => ppeServer.close((err) => (err ? reject(err) : resolve())));
+    }
+  });
+
+  it('forwards X-Actor-Request-ID to custom chargeFn hook on POST /mcp', async () => {
+    chargeFn.mockClear();
+    const res = await fetch(`${baseUrl}/mcp`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        'X-Actor-Request-ID': 'req-custom-hook-99',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: {
+          name: 'get_board_pinout',
+          arguments: { board_name: 'Pico 2' },
+        },
+      }),
+    });
+    expect(res.status).toBe(200);
+    expect(chargeFn).toHaveBeenCalledWith('tool-request', 'req-custom-hook-99');
   });
 });
