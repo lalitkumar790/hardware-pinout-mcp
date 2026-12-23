@@ -1,6 +1,8 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { chargeToolRequest, type BillingOptions } from './billing.js';
+import { BOARDS } from './data/boards.js';
+import { SENSORS } from './data/sensors.js';
 import {
   listSupportedBoards,
   listSupportedComponents,
@@ -11,10 +13,14 @@ import { checkWiringCompatibility } from './lib/validator.js';
 import { generateWiringTable } from './lib/wiring.js';
 import { calculatePowerBudget } from './lib/powerBudget.js';
 import { generateInitCode } from './lib/initCode.js';
+import { allocateProjectPins } from './lib/allocator.js';
+import { exportWokwiDiagram } from './lib/wokwi.js';
+import { generateBom } from './lib/bom.js';
+import { diagnoseHardwareFault } from './lib/diagnostics.js';
 import type { BoardSpec, CompatibilityReport } from './types.js';
 
 export const SERVER_NAME = 'embedded-pinout-validator-mcp';
-export const SERVER_VERSION = '2.0.0';
+export const SERVER_VERSION = '3.0.0';
 
 function formatBoardMarkdown(board: BoardSpec): string {
   const lines: string[] = [
@@ -412,6 +418,108 @@ export function createMcpServer(billingOptions?: BillingOptions): McpServer {
     }
   );
 
+  // Tool 6: allocate_project_pins
+  server.tool(
+    'allocate_project_pins',
+    'Automatically assigns conflict-free GPIOs for an entire multi-component project: shares I2C/SPI buses, assigns unique SPI CS pins, avoids boot/strapping pins, blocks ESP32 ADC2 pins when use_wifi=true, and flags duplicate I2C addresses.',
+    {
+      board_name: z.string().min(1).describe('Target board name or alias (e.g., "ESP32", "Pico 2", "Jetson Orin Nano", "XIAO ESP32S3", "Black Pill").'),
+      components: z.array(z.string().min(1)).min(1).describe('Full project component list (duplicates allowed, e.g., ["MPU6050", "MPU6050", "SX1278", "W5500", "MAX9814"]).'),
+      use_wifi: z.boolean().optional().describe('Block ESP32 ADC2 pins for Wi-Fi compatibility (defaults to true for ESP32/ESP8266 boards).'),
+    },
+    async ({ board_name, components, use_wifi }) => {
+      const board = resolveBoard(board_name);
+      if (!board) {
+        return {
+          isError: true,
+          content: [{ type: 'text', text: JSON.stringify({ error: `Board "${board_name}" not found.`, supportedBoards: listSupportedBoards() }, null, 2) }],
+        };
+      }
+      const allocation = allocateProjectPins(board, components, use_wifi);
+      await chargeToolRequest('tool-request', billingOptions);
+      return {
+        content: [{ type: 'text', text: `${allocation.markdown}\n\n\`\`\`json\n${JSON.stringify(allocation, null, 2)}\n\`\`\`` }],
+      };
+    }
+  );
+
+  // Tool 7: export_wokwi_diagram
+  server.tool(
+    'export_wokwi_diagram',
+    'Generates a valid, ready-to-paste Wokwi diagram.json using the conflict-free allocated pin map with color-coded power/ground/signal wires and notes for custom/proxy parts.',
+    {
+      board_name: z.string().min(1).describe('Target board name or alias (e.g., "ESP32", "Arduino Uno", "Raspberry Pi Pico 2").'),
+      components: z.array(z.string().min(1)).min(1).describe('Components to place and wire on the Wokwi canvas.'),
+    },
+    async ({ board_name, components }) => {
+      const board = resolveBoard(board_name);
+      if (!board) {
+        return {
+          isError: true,
+          content: [{ type: 'text', text: JSON.stringify({ error: `Board "${board_name}" not found.`, supportedBoards: listSupportedBoards() }, null, 2) }],
+        };
+      }
+      const result = exportWokwiDiagram(board, components);
+      await chargeToolRequest('tool-request', billingOptions);
+      return {
+        content: [{ type: 'text', text: result.markdown }],
+      };
+    }
+  );
+
+  // Tool 8: generate_bom
+  server.tool(
+    'generate_bom',
+    'Generates a structured Bill of Materials (BOM) including the board, modules, required passive/protection parts (pull-ups, 100uF/1000uF caps, BSS138 level shifters, 1k/2k voltage dividers, transistor relay drivers, ADS1115, TCA9548A, buck converters), and external power supplies.',
+    {
+      board_name: z.string().min(1).describe('Target board name or alias.'),
+      components: z.array(z.string().min(1)).min(1).describe('Components included in the project (duplicates summed).'),
+      power_source: z
+        .enum(['usb_5v', 'lipo_2s', 'lipo_3s', 'barrel_jack_9v', 'barrel_jack_12v', 'external_5v_rail'])
+        .optional()
+        .describe('Optional planned power source to include buck/PSU sizing.'),
+    },
+    async ({ board_name, components, power_source }) => {
+      const board = resolveBoard(board_name);
+      if (!board) {
+        return {
+          isError: true,
+          content: [{ type: 'text', text: JSON.stringify({ error: `Board "${board_name}" not found.`, supportedBoards: listSupportedBoards() }, null, 2) }],
+        };
+      }
+      const bom = generateBom(board, components, power_source);
+      await chargeToolRequest('tool-request', billingOptions);
+      return {
+        content: [{ type: 'text', text: `${bom.markdown}\n\n\`\`\`json\n${JSON.stringify(bom, null, 2)}\n\`\`\`` }],
+      };
+    }
+  );
+
+  // Tool 9: diagnose_hardware_fault
+  server.tool(
+    'diagnose_hardware_fault',
+    'Cross-references a board, component list, and symptom (e.g., "brownout detector triggered", "I2C device not found", "servo jitters on boot", "board fails to flash") against known hardware failure modes and returns ranked root causes, verification steps, and fixes.',
+    {
+      board_name: z.string().min(1).describe('Target board name or alias.'),
+      components: z.array(z.string().min(1)).min(1).describe('Connected components.'),
+      symptom: z.string().min(1).describe('Observed failure symptom or error message.'),
+    },
+    async ({ board_name, components, symptom }) => {
+      const board = resolveBoard(board_name);
+      if (!board) {
+        return {
+          isError: true,
+          content: [{ type: 'text', text: JSON.stringify({ error: `Board "${board_name}" not found.`, supportedBoards: listSupportedBoards() }, null, 2) }],
+        };
+      }
+      const diagnosis = diagnoseHardwareFault(board, components, symptom);
+      await chargeToolRequest('tool-request', billingOptions);
+      return {
+        content: [{ type: 'text', text: `${diagnosis.markdown}\n\n\`\`\`json\n${JSON.stringify(diagnosis, null, 2)}\n\`\`\`` }],
+      };
+    }
+  );
+
   // Informational MCP resource: supported hardware catalog
   server.resource(
     'hardware-catalog',
@@ -433,6 +541,140 @@ export function createMcpServer(billingOptions?: BillingOptions): McpServer {
             null,
             2
           ),
+        },
+      ],
+    })
+  );
+
+  // Dynamic MCP resource: pinout://board/{board_name}
+  server.resource(
+    'board-pinout-datasheet',
+    new ResourceTemplate('pinout://board/{board_name}', {
+      list: async () => ({
+        resources: BOARDS.map((b) => ({
+          uri: `pinout://board/${encodeURIComponent(b.id)}`,
+          name: b.name,
+          description: `${b.mcu} (${b.logicLevel}V logic) verified pinout datasheet JSON.`,
+          mimeType: 'application/json',
+        })),
+      }),
+    }),
+    {
+      description: 'Verified JSON pinout specification and electrical limits for a specific microcontroller or SBC board.',
+      mimeType: 'application/json',
+    },
+    async (uri, { board_name }) => {
+      const query = decodeURIComponent(Array.isArray(board_name) ? board_name[0] ?? '' : board_name ?? '');
+      const board = resolveBoard(query);
+      if (!board) {
+        throw new Error(`Board "${query}" not found. Supported: ${listSupportedBoards().join(', ')}`);
+      }
+      return {
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: 'application/json',
+            text: JSON.stringify(board, null, 2),
+          },
+        ],
+      };
+    }
+  );
+
+  // Dynamic MCP resource: pinout://component/{component_name}
+  server.resource(
+    'component-pinout-datasheet',
+    new ResourceTemplate('pinout://component/{component_name}', {
+      list: async () => ({
+        resources: SENSORS.map((s) => ({
+          uri: `pinout://component/${encodeURIComponent(s.id)}`,
+          name: s.name,
+          description: `${s.operatingVoltage.nominal}V nominal | ${s.primaryInterface} component spec JSON.`,
+          mimeType: 'application/json',
+        })),
+      }),
+    }),
+    {
+      description: 'Verified JSON pin, voltage, interface, and current specification for a specific sensor, actuator, or driver module.',
+      mimeType: 'application/json',
+    },
+    async (uri, { component_name }) => {
+      const query = decodeURIComponent(Array.isArray(component_name) ? component_name[0] ?? '' : component_name ?? '');
+      const comp = resolveComponent(query);
+      if (!comp) {
+        throw new Error(`Component "${query}" not found. Supported: ${listSupportedComponents().join(', ')}`);
+      }
+      return {
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: 'application/json',
+            text: JSON.stringify(comp, null, 2),
+          },
+        ],
+      };
+    }
+  );
+
+  // MCP Prompt 1: plan-wiring
+  server.prompt(
+    'plan-wiring',
+    'End-to-end hardware wiring planning workflow: checks compatibility, power budget, conflict-free pin allocation, BOM, and starter init code.',
+    {
+      board_name: z.string().min(1).describe('Target microcontroller board or SBC.'),
+      components: z.string().min(1).describe('Comma-separated list of components (e.g., "MPU6050, SG90, SX1278").'),
+      power_source: z.string().min(1).describe('Power source (usb_5v, lipo_2s, lipo_3s, barrel_jack_9v, barrel_jack_12v, external_5v_rail).'),
+    },
+    ({ board_name, components, power_source }) => ({
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text: [
+              `Plan the complete wiring and hardware architecture for a **${board_name}** project powered by \`${power_source}\` with components: ${components}.`,
+              '',
+              'Execute these MCP tools in order and synthesize a clear build guide:',
+              `1. \`check_wiring_compatibility\` (board_name: "${board_name}", components: [${components}])`,
+              `2. \`calculate_power_budget\` (board_name: "${board_name}", power_source: "${power_source}", components: [${components}])`,
+              `3. \`allocate_project_pins\` (board_name: "${board_name}", components: [${components}])`,
+              `4. \`generate_bom\` (board_name: "${board_name}", components: [${components}], power_source: "${power_source}")`,
+              `5. \`generate_init_code\` for each key component on "${board_name}".`,
+              '',
+              'Highlight every required level shifter, voltage divider, decoupling capacitor, and external power supply clearly.',
+            ].join('\n'),
+          },
+        },
+      ],
+    })
+  );
+
+  // MCP Prompt 2: audit-circuit
+  server.prompt(
+    'audit-circuit',
+    'Circuit troubleshooting workflow: runs compatibility validation and hardware fault diagnosis for a given symptom.',
+    {
+      board_name: z.string().min(1).describe('Target microcontroller board or SBC.'),
+      components: z.string().min(1).describe('Comma-separated list of connected components.'),
+      symptom: z.string().min(1).describe('Observed fault symptom or error message.'),
+    },
+    ({ board_name, components, symptom }) => ({
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text: [
+              `Audit and troubleshoot my **${board_name}** circuit connected to: ${components}.`,
+              `Observed symptom: "${symptom}".`,
+              '',
+              'Execute these MCP tools and give me a prioritized action plan:',
+              `1. \`check_wiring_compatibility\` (board_name: "${board_name}", components: [${components}])`,
+              `2. \`diagnose_hardware_fault\` (board_name: "${board_name}", components: [${components}], symptom: "${symptom}")`,
+              '',
+              'Rank the most likely root causes, explain how to verify each with a multimeter/serial monitor, and specify exact wiring/power fixes.',
+            ].join('\n'),
+          },
         },
       ],
     })

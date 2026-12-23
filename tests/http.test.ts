@@ -36,15 +36,17 @@ describe('Express HTTP & MCP Streamable HTTP Transport', () => {
     const meta = (await rootRes.json()) as {
       version: string;
       tools: string[];
+      resources: string[];
+      prompts: string[];
       supportedBoards: number;
       supportedComponents: number;
     };
-    expect(meta.version).toBe('2.0.0');
-    expect(meta.supportedBoards).toBe(11);
-    expect(meta.supportedComponents).toBe(17);
-    expect(meta.tools).toContain('get_board_pinout');
-    expect(meta.tools).toContain('calculate_power_budget');
-    expect(meta.tools).toContain('generate_init_code');
+    expect(meta.version).toBe('3.0.0');
+    expect(meta.supportedBoards).toBe(15);
+    expect(meta.supportedComponents).toBe(22);
+    expect(meta.tools.length).toBe(9);
+    expect(meta.resources).toContain('pinout://board/{board_name}');
+    expect(meta.prompts).toContain('plan-wiring');
 
     const healthRes = await fetch(`${baseUrl}/health`);
     expect(healthRes.status).toBe(200);
@@ -54,14 +56,18 @@ describe('Express HTTP & MCP Streamable HTTP Transport', () => {
 
   it('serves all MCP tools over Streamable HTTP (/mcp)', async () => {
     const transport = new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`));
-    const client = new Client({ name: 'http-test-client', version: '2.0.0' });
+    const client = new Client({ name: 'http-test-client', version: '3.0.0' });
 
     await client.connect(transport);
     try {
       const { tools } = await client.listTools();
       expect(tools.map((t) => t.name).sort()).toEqual([
+        'allocate_project_pins',
         'calculate_power_budget',
         'check_wiring_compatibility',
+        'diagnose_hardware_fault',
+        'export_wokwi_diagram',
+        'generate_bom',
         'generate_init_code',
         'generate_wiring_table',
         'get_board_pinout',

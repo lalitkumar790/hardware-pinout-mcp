@@ -343,3 +343,114 @@ export interface InitCodeResult {
   markdown: string;
 }
 
+export interface AllocatedPinEntry {
+  component: string;
+  componentId: string;
+  componentPin: string;
+  boardPin: string;
+  busOrRole: string;
+  shared: boolean;
+  protection: string;
+  notes: string;
+}
+
+export interface ProjectPinAllocation {
+  board: {
+    id: string;
+    name: string;
+    logicLevel: VoltageLevel;
+    operatingVoltage: VoltageLevel;
+  };
+  useWifi: boolean;
+  components: Array<{
+    instanceLabel: string;
+    id: string;
+    name: string;
+    primaryInterface: InterfaceType;
+    i2cAddress?: string;
+    assignedCsPin?: string;
+    assignedUart?: string;
+  }>;
+  unknownComponents: string[];
+  allocations: AllocatedPinEntry[];
+  sharedBuses: {
+    i2c?: { sda: string; scl: string; devices: string[] };
+    spi?: { mosi: string; miso: string; sck: string; chipSelects: Array<{ device: string; csPin: string }> };
+    uart: Array<{ device: string; busName: string; boardTx: string; boardRx: string }>;
+  };
+  blockedPins: string[];
+  conflictsAndWarnings: Array<{
+    severity: Severity;
+    code: string;
+    title: string;
+    detail: string;
+    recommendation: string;
+  }>;
+  markdown: string;
+}
+
+export interface WokwiPart {
+  type: string;
+  id: string;
+  top: number;
+  left: number;
+  attrs: Record<string, string>;
+}
+
+export type WokwiConnection = [string, string, string, string[]];
+
+export interface WokwiDiagramJson {
+  version: 1;
+  author: string;
+  editor: 'wokwi';
+  parts: WokwiPart[];
+  connections: WokwiConnection[];
+  dependencies: Record<string, never>;
+}
+
+export interface WokwiDiagramResult {
+  board: { id: string; name: string; wokwiType: string; isProxy: boolean };
+  customOrProxyNotes: string[];
+  diagram: WokwiDiagramJson;
+  diagramJsonString: string;
+  markdown: string;
+}
+
+export interface BomItem {
+  category: 'board' | 'module' | 'passive' | 'level_shifting' | 'power' | 'driver' | 'multiplexer' | 'adc' | 'accessories';
+  name: string;
+  quantity: number;
+  spec: string;
+  reason: string;
+  required: boolean;
+}
+
+export interface BomResult {
+  board: { id: string; name: string };
+  powerSource?: PowerSourceId;
+  items: BomItem[];
+  unknownComponents: string[];
+  totalLineItems: number;
+  markdown: string;
+}
+
+export interface FaultCause {
+  rank: number;
+  confidence: 'high' | 'medium' | 'low';
+  title: string;
+  explanation: string;
+  relatedComponents: string[];
+  verificationSteps: string[];
+  fix: string;
+}
+
+export interface DiagnosisResult {
+  board: { id: string; name: string; logicLevel: VoltageLevel };
+  symptom: string;
+  componentsChecked: string[];
+  unknownComponents: string[];
+  causes: FaultCause[];
+  markdown: string;
+}
+
+

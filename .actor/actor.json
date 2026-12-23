@@ -2,8 +2,8 @@
   "actorSpecification": 1,
   "name": "embedded-pinout-validator-mcp",
   "title": "Embedded & Robotics Pinout / Wiring Validator MCP Server",
-  "description": "MCP server providing verified pinouts (11 boards, 17 components), 3.3V/5V logic-level and power compatibility validation, wiring tables, power budget analysis, and Arduino C++ / MicroPython init code generation.",
-  "version": "2.0",
+  "description": "MCP server with 15 boards, 22 robotics/industrial modules, 9 tools (pinouts, validation, wiring tables, power budgets, init code, full-project pin allocator, Wokwi diagram.json export, BOM generator, fault diagnostics), plus MCP resources and prompts.",
+  "version": "3.0",
   "meta": {
     "templateId": "ts-mcp-empty"
   },

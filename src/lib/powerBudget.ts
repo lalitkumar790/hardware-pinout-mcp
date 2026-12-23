@@ -70,22 +70,29 @@ const BOARD_SELF_DRAW_MA: Record<string, { idleMa: number; peakMa: number }> = {
   'esp32-devkit-v1': { idleMa: 45, peakMa: 320 },
   'esp32-s3-devkitc-1': { idleMa: 50, peakMa: 350 },
   'esp32-c3-supermini': { idleMa: 30, peakMa: 280 },
+  'seeed-xiao-esp32s3': { idleMa: 45, peakMa: 320 },
   'esp8266-nodemcu': { idleMa: 35, peakMa: 240 },
   'arduino-uno': { idleMa: 45, peakMa: 55 },
   'arduino-nano': { idleMa: 25, peakMa: 35 },
   'arduino-mega-2560': { idleMa: 70, peakMa: 90 },
   'raspberry-pi-pico': { idleMa: 25, peakMa: 90 },
+  'raspberry-pi-pico-2': { idleMa: 25, peakMa: 95 },
   'stm32f103c8t6-blue-pill': { idleMa: 30, peakMa: 50 },
+  'stm32f411-black-pill': { idleMa: 35, peakMa: 70 },
   'teensy-4-1': { idleMa: 100, peakMa: 150 },
   'raspberry-pi-4-5': { idleMa: 600, peakMa: 2500 },
+  'nvidia-jetson-orin-nano': { idleMa: 1200, peakMa: 3000 },
 };
 
 const BOARDS_NO_HIGH_VOLT_INPUT = new Set([
   'raspberry-pi-4-5',
   'raspberry-pi-pico',
+  'raspberry-pi-pico-2',
   'teensy-4-1',
   'esp32-c3-supermini',
+  'seeed-xiao-esp32s3',
   'stm32f103c8t6-blue-pill',
+  'stm32f411-black-pill',
 ]);
 
 function round1(value: number): number {

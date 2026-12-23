@@ -36,7 +36,7 @@ describe('Hardware Database Integrity', () => {
       expect([3.3, 5]).toContain(board.logicLevel);
       expect(board.safeGpios.length).toBeGreaterThan(0);
       expect(board.strappingPins.length).toBeGreaterThan(0);
-      if (board.id === 'raspberry-pi-4-5') {
+      if (board.id === 'raspberry-pi-4-5' || board.id === 'nvidia-jetson-orin-nano') {
         expect(board.adc.pins.length).toBe(0);
       } else {
         expect(board.adc.pins.length).toBeGreaterThan(0);
